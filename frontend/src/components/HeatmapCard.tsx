@@ -29,7 +29,7 @@ interface Tip {
 }
 
 const DIMENSIONS: {key: Dimension; label: string}[] = [
-  {key: 'all', label: '全部活動'},
+  {key: 'all', label: '全部活动'},
   {key: 'commits', label: 'Commits'},
   {key: 'prIssue', label: 'PR & Issue'}
 ];
@@ -123,7 +123,7 @@ export default function HeatmapCard({
             </span>
             <span className="text-gray-300">·</span>
             <span>
-              活躍 <span className="font-semibold text-[#111827] tabular-nums">{stats.activeDays}</span> 天
+              活跃 <span className="font-semibold text-[#111827] tabular-nums">{stats.activeDays}</span> 天
             </span>
           </div>
           <select
@@ -142,7 +142,7 @@ export default function HeatmapCard({
 
       {loading && !data ? (
         <div className="flex h-[140px] items-center justify-center text-sm text-gray-400">
-          正在載入熱力圖…
+          正在加载热力图…
         </div>
       ) : (
         <>

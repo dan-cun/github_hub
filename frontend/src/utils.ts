@@ -5,7 +5,7 @@ export const HEAT_COLORS = ['#EBEDF0', '#E6F4EA', '#A8DAB5', '#5BB974', '#2E7D32
 
 export const DEFAULT_REPO_COLOR = '#5BB974';
 
-export const WEEKDAYS = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
+export const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
 export function toDateStr(d: Date): string {
   const y = d.getFullYear();
@@ -40,13 +40,13 @@ export function relativeTime(iso: string): string {
   const diff = Date.now() - d.getTime();
   if (Number.isNaN(diff)) return '';
   const min = Math.floor(diff / 60000);
-  if (min < 1) return '剛剛';
-  if (min < 60) return `${min} 分鐘前`;
+  if (min < 1) return '刚刚';
+  if (min < 60) return `${min} 分钟前`;
   const hours = Math.floor(min / 60);
-  if (hours < 24) return `${hours} 小時前`;
+  if (hours < 24) return `${hours} 小时前`;
   const days = Math.floor(hours / 24);
   if (days < 30) return `${days} 天前`;
-  if (days < 365) return `${Math.floor(days / 30)} 個月前`;
+  if (days < 365) return `${Math.floor(days / 30)} 个月前`;
   return `${Math.floor(days / 365)} 年前`;
 }
 

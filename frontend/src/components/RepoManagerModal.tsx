@@ -15,7 +15,7 @@ interface RepoManagerModalProps {
 
 function errText(err: unknown): string {
   if (err instanceof Error) return err.message;
-  return String(err ?? '操作失敗');
+  return String(err ?? '操作失败');
 }
 
 export default function RepoManagerModal({
@@ -72,7 +72,7 @@ export default function RepoManagerModal({
   }
 
   async function handleRemove(repo: Repo) {
-    if (!window.confirm(`移除追蹤倉庫 ${repo.fullName}？已有歷史記錄會保留。`)) return;
+    if (!window.confirm(`移除追踪仓库 ${repo.fullName}？已有历史记录会保留。`)) return;
     setError(null);
     try {
       await api.RemoveRepo(repo.fullName);
@@ -92,15 +92,15 @@ export default function RepoManagerModal({
       <div className="flex max-h-[82vh] w-full max-w-[540px] flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white">
         <div className="flex items-center justify-between border-b border-[#E5E7EB] px-5 py-4">
           <div>
-            <div className="text-[15px] font-semibold text-[#111827]">倉庫管理</div>
+            <div className="text-[15px] font-semibold text-[#111827]">仓库管理</div>
             <div className="mt-0.5 text-[11px] text-gray-400">
-              新增、啟用或移除追蹤的 GitHub 倉庫
+              新增、启用或移除追踪的 GitHub 仓库
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="關閉"
+            aria-label="关闭"
             className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-50 hover:text-gray-600"
           >
             <X className="h-4 w-4" />
@@ -137,7 +137,7 @@ export default function RepoManagerModal({
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-2">
           {repos.length === 0 && (
             <div className="py-8 text-center text-sm text-gray-400">
-              暫無追蹤倉庫，請在上方輸入 owner/repo 新增
+              暂无追踪仓库，请在上方输入 owner/repo 新增
             </div>
           )}
           {repos.map((repo) => (
@@ -169,7 +169,7 @@ export default function RepoManagerModal({
                   type="button"
                   role="switch"
                   aria-checked={repo.enabled}
-                  aria-label={`${repo.enabled ? '停用' : '啟用'} ${repo.fullName}`}
+                  aria-label={`${repo.enabled ? '停用' : '启用'} ${repo.fullName}`}
                   onClick={() => void handleToggle(repo)}
                   className={`relative h-5 w-9 rounded-full transition-colors ${
                     repo.enabled ? 'bg-[#2E7D32]' : 'bg-gray-200'
@@ -184,7 +184,7 @@ export default function RepoManagerModal({
                 <button
                   type="button"
                   aria-label={`移除 ${repo.fullName}`}
-                  title="移除倉庫"
+                  title="移除仓库"
                   onClick={() => void handleRemove(repo)}
                   className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-[#FEF2F2] hover:text-[#DC2626]"
                 >
@@ -197,10 +197,10 @@ export default function RepoManagerModal({
 
         <div className="space-y-1 border-t border-[#E5E7EB] bg-[#F9FAFB] px-5 py-3 text-[11px] text-gray-400">
           <div className="truncate" title={configPath}>
-            設定檔：{configPath || '未設定'}
+            配置文件：{configPath || '未设置'}
           </div>
           <div className="truncate" title={dbPath}>
-            本機資料庫：{dbPath || '未初始化'}
+            本地数据库：{dbPath || '未初始化'}
           </div>
         </div>
       </div>

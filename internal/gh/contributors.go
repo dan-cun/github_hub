@@ -127,7 +127,7 @@ func (c *Client) FetchContributors(ctx context.Context, repoFullName string) ([]
 					entry.Name = email
 				}
 				if entry.Name == "" {
-					entry.Name = "匿名貢獻者"
+					entry.Name = "匿名贡献者"
 				}
 			}
 			byKey[key] = entry

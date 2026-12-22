@@ -26,7 +26,7 @@ export default function ScopeBanner({
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-sm text-[#92400E]">
         <LogIn className="h-4 w-4 shrink-0" />
         <span className="min-w-0">
-          未偵測到 GitHub 登入{auth.error ? `：${auth.error}` : ''}，請先完成授權後同步資料。
+          未检测到 GitHub 登录{auth.error ? `：${auth.error}` : ''}，请先完成授权后同步数据。
         </span>
         <button
           type="button"
@@ -46,7 +46,7 @@ export default function ScopeBanner({
     <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-sm text-[#92400E]">
       <AlertTriangle className="h-4 w-4 shrink-0" />
       <span className="min-w-0">
-        缺少 <span className="font-medium">read:project</span> 權限，Projects v2 暫時無法使用；Commits / PR / Issue 同步不受影響。
+        缺少 <span className="font-medium">read:project</span> 权限，Projects v2 暂时无法使用；Commits / PR / Issue 同步不受影响。
       </span>
       <button
         type="button"

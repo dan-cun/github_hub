@@ -153,15 +153,15 @@ export default function DailyRecordView({
     .filter((d) => d.groups.length > 0);
 
   if (loading && days.length === 0) {
-    return <div className="py-10 text-center text-sm text-gray-400">正在載入記錄…</div>;
+    return <div className="py-10 text-center text-sm text-gray-400">正在加载记录…</div>;
   }
 
   if (!lockedDate && filtered.length === 0) {
     return (
       <div className="py-10 text-center">
-        <div className="text-sm text-gray-500">暫無活動記錄</div>
+        <div className="text-sm text-gray-500">暂无活动记录</div>
         <div className="mt-1.5 text-xs text-gray-400">
-          點擊上方熱力圖任意日期可鎖定查看該日明細，或點擊「立即同步」重新整理資料。
+          点击上方热力图任意日期可锁定查看该日明细，或点击「立即同步」刷新数据。
         </div>
       </div>
     );
@@ -197,7 +197,7 @@ export default function DailyRecordView({
           </div>
         ) : (
           <div className="py-10 text-center text-sm text-gray-400">
-            該日期在所選維度下暫無活動記錄
+            该日期在所选维度下暂无活动记录
           </div>
         )}
       </div>
@@ -206,7 +206,7 @@ export default function DailyRecordView({
 
   return (
     <div>
-      <div className="mb-3 text-xs text-gray-400">近期活躍日期（點擊日期可鎖定該日）</div>
+      <div className="mb-3 text-xs text-gray-400">近期活跃日期（点击日期可锁定该日）</div>
       <div className="space-y-5">
         {filtered.map((day) => (
           <div key={day.date}>

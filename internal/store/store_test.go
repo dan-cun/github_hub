@@ -205,7 +205,7 @@ func TestContributorsReplaceAndAggregate(t *testing.T) {
 		t.Fatal(err)
 	}
 	seatunnelRows := []ContributorRecord{
-		{Key: "user:alice", Login: "alice", Name: "Alice", AvatarURL: "a.png", ProfileURL: "https://github.com/alice", Contributions: 10},
+		{Key: "user:alice", Login: "alice", Name: "Alice", AvatarURL: "a.png", ProfileURL: "https://github.com/alice", Contributions: 10, Role: models.ContributorRoleAdmin},
 		{Key: "anon:anon@example.com", Name: "anon@example.com", Contributions: 2, IsAnonymous: true},
 	}
 	if err := s.ReplaceContributors("apache/seatunnel", seatunnelRows, "2026-12-21T01:00:00Z"); err != nil {
@@ -232,8 +232,21 @@ func TestContributorsReplaceAndAggregate(t *testing.T) {
 		t.Fatalf("aggregated records = %+v", all)
 	}
 	single, _ := s.ListContributorRecords("apache/seatunnel")
-	if len(single) != 1 || single[0].Login != "alice" || single[0].Contributions != 12 {
+	if len(single) != 1 || single[0].Login != "alice" || single[0].Contributions != 12 || single[0].Role != models.ContributorRoleAdmin {
 		t.Fatalf("seatunnel records = %+v", single)
+	}
+	if err := s.UpsertContributorIdentities("apache/seatunnel", []ContributorIdentity{
+		{Login: "Alice", ApacheUID: "alice", ResolvedAt: "2026-12-21T02:00:00Z"},
+		{Login: "bob", ApacheUID: "", ResolvedAt: "2026-12-21T02:00:00Z"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	identities, err := s.ListContributorIdentities("apache/seatunnel")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if identities["alice"].ApacheUID != "alice" || identities["bob"].ResolvedAt == "" {
+		t.Fatalf("identities = %+v", identities)
 	}
 	if got := s.ContributorsSyncedAt("apache/seatunnel"); got != "2026-12-21T02:00:00Z" {
 		t.Fatalf("synced at = %q", got)
@@ -251,13 +264,17 @@ func TestContributorsReplaceAndAggregate(t *testing.T) {
 		t.Fatalf("aggregate after disable = %+v", all)
 	}
 
-	// Removing a repo clears its cached contributors.
+	// Removing a repo clears its cached contributors and identities.
 	if err := s.RemoveRepo("apache/seatunnel"); err != nil {
 		t.Fatal(err)
 	}
 	all, _ = s.ListContributorRecords("")
 	if len(all) != 0 {
 		t.Fatalf("records after remove = %+v", all)
+	}
+	identities, _ = s.ListContributorIdentities("apache/seatunnel")
+	if len(identities) != 0 {
+		t.Fatalf("identities after remove = %+v", identities)
 	}
 }
 

@@ -27,7 +27,7 @@ const CURRENT_YEAR = new Date().getFullYear();
 
 function errText(err: unknown): string {
   if (err instanceof Error) return err.message;
-  return String(err ?? '操作失敗');
+  return String(err ?? '操作失败');
 }
 
 type BottomTab = 'daily' | 'tasks' | 'contributors';
@@ -132,13 +132,13 @@ export default function App() {
         if (s && typeof s.commits === 'number') {
           const warn =
             Array.isArray(s.warnings) && s.warnings.length > 0
-              ? ` · ${s.warnings.length} 條警告`
+              ? ` · ${s.warnings.length} 条警告`
               : '';
           setToast({
             kind: 'success',
             text: `同步完成：${s.commits} commits · ${s.prs} PR · ${s.issues} Issue · ${
               s.contributors ?? 0
-            } 條貢獻者記錄 · ${((s.durationMs ?? 0) / 1000).toFixed(1)}s${warn}`
+            } 条贡献者记录 · ${((s.durationMs ?? 0) / 1000).toFixed(1)}s${warn}`
           });
         }
       }
@@ -336,7 +336,7 @@ export default function App() {
 
   function handleOpen(url: string) {
     void api.OpenURL(url).catch((err) => {
-      setToast({kind: 'error', text: `開啟連結失敗：${errText(err)}`});
+      setToast({kind: 'error', text: `打开链接失败：${errText(err)}`});
     });
   }
 
@@ -345,7 +345,7 @@ export default function App() {
     setSyncError(null);
     setSyncing(true);
     wasSyncingRef.current = true;
-    setProgress({phase: 'start', message: '準備同步…', current: 0, total: 0, done: false});
+    setProgress({phase: 'start', message: '准备同步…', current: 0, total: 0, done: false});
     try {
       await api.SyncNow();
     } catch (err) {
@@ -360,7 +360,7 @@ export default function App() {
     return (
       <div className="flex h-screen items-center justify-center bg-[#F9FAFB] text-sm text-gray-400">
         <Activity className="mr-2 h-4 w-4 animate-pulse" />
-        正在載入…
+        正在加载…
       </div>
     );
   }
@@ -383,12 +383,12 @@ export default function App() {
           <header className="flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">
               <h1 className="truncate text-[20px] font-semibold leading-tight text-[#111827]">
-                {selectedRepo || '全部倉庫'}
+                {selectedRepo || '全部仓库'}
               </h1>
               <p className="mt-1 text-xs text-gray-400">
                 {selectedRepo
-                  ? '單倉庫視角 · 熱力圖與活動記錄已依倉庫過濾'
-                  : `跨倉庫總覽 · 彙總 ${enabledCount} 個已啟用倉庫的貢獻記錄`}
+                  ? '单仓库视角 · 热力图与活动记录已按仓库过滤'
+                  : `跨仓库总览 · 汇总 ${enabledCount} 个已启用仓库的贡献记录`}
               </p>
             </div>
             {bootstrap?.auth?.authenticated && (
@@ -398,7 +398,7 @@ export default function App() {
                 {lastSyncedAt && (
                   <>
                     <span className="text-gray-300">·</span>
-                    <span className="tabular-nums">更新於 {formatDateTime(lastSyncedAt)}</span>
+                    <span className="tabular-nums">更新于 {formatDateTime(lastSyncedAt)}</span>
                   </>
                 )}
               </div>
@@ -408,11 +408,11 @@ export default function App() {
           {loadError && (
             <div className="flex items-center gap-2 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]">
               <AlertCircle className="h-4 w-4 shrink-0" />
-              <span className="min-w-0">載入失敗：{loadError}</span>
+              <span className="min-w-0">加载失败：{loadError}</span>
               <button
                 type="button"
                 onClick={() => setLoadError(null)}
-                aria-label="關閉"
+                aria-label="关闭"
                 className="ml-auto rounded-md p-1 text-[#B91C1C]/70 hover:bg-white/60 hover:text-[#B91C1C]"
               >
                 <X className="h-3.5 w-3.5" />
@@ -423,11 +423,11 @@ export default function App() {
           {syncError && (
             <div className="flex items-center gap-2 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]">
               <AlertCircle className="h-4 w-4 shrink-0" />
-              <span className="min-w-0 break-words">同步失敗：{syncError}</span>
+              <span className="min-w-0 break-words">同步失败：{syncError}</span>
               <button
                 type="button"
                 onClick={() => setSyncError(null)}
-                aria-label="關閉"
+                aria-label="关闭"
                 className="ml-auto shrink-0 rounded-md p-1 text-[#B91C1C]/70 hover:bg-white/60 hover:text-[#B91C1C]"
               >
                 <X className="h-3.5 w-3.5" />
@@ -453,9 +453,9 @@ export default function App() {
             <div className="mb-4 flex items-center gap-5 border-b border-[#F1F3F5]">
               {(
                 [
-                  {key: 'daily', label: '每日記錄回溯'},
-                  {key: 'tasks', label: '任務進展追蹤'},
-                  {key: 'contributors', label: '貢獻者排名'}
+                  {key: 'daily', label: '每日记录回溯'},
+                  {key: 'tasks', label: '任务进展追踪'},
+                  {key: 'contributors', label: '贡献者排名'}
                 ] as const
               ).map((t) => (
                 <button

@@ -24,6 +24,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
+
+	"gh-dash-desktop/internal/models"
 )
 
 func TestFetchContributorsPaginatesCompleteListAndRanks(t *testing.T) {
@@ -99,5 +102,102 @@ func TestFetchContributorsPaginatesCompleteListAndRanks(t *testing.T) {
 				t.Fatalf("bob fallbacks = %+v", c)
 			}
 		}
+	}
+}
+
+func TestRoleDirectoryMatchingAndRoles(t *testing.T) {
+	data := &asfDirectoryData{
+		people: map[string]asfPerson{
+			"corgy":       {Name: "Chao Wang"},
+			"fanjia":      {Name: "Jia Fan"},
+			"wanghailin":  {Name: "Hailin Wang", URLs: []string{"https://github.com/hailin0"}},
+			"lidongdai":   {Name: "Lidong Dai", URLs: []string{"https://www.linkedin.com/in/davidzollo"}},
+			"jarvis":      {Name: "Naijie Liu"},
+			"songjian":    {Name: "Jian Song"},
+			"ming":        {Name: "Simon"},
+			"dup1":        {Name: "Same Name"},
+			"dup2":        {Name: "Same Name"},
+			"xuepengwang": {Name: "Xuepeng Wang"},
+			"calvinkirs":  {Name: "Calvin Kirs"},
+			"asdf":        {Name: "Benedict Jin"},
+		},
+		projects: map[string]asfProject{
+			"seatunnel": {
+				Owners:  []string{"corgy", "fanjia", "wanghailin", "lidongdai"},
+				Members: []string{"jarvis", "songjian", "ming", "dup1", "dup2", "xuepengwang", "calvinkirs", "asdf"},
+			},
+		},
+	}
+	dir := buildRoleDirectory("Seatunnel", data)
+	if dir == nil {
+		t.Fatal("expected role directory")
+	}
+	cases := []struct {
+		login, display, wantUID, wantRole string
+	}{
+		{"corgy", "", "corgy", models.ContributorRoleAdmin},
+		{"hailin0", "", "wanghailin", models.ContributorRoleAdmin},
+		{"davidzollo", "David Zollo", "lidongdai", models.ContributorRoleAdmin},
+		{"Hisoka-X", "Jia Fan", "fanjia", models.ContributorRoleAdmin},
+		{"liunaijie", "Jarvis", "jarvis", models.ContributorRoleCommitter},
+		{"corgy-w", ":-)", "corgy", models.ContributorRoleAdmin},
+		{"songjianet", "songjianet", "songjian", models.ContributorRoleCommitter},
+		{"calvin", "Calvin Kirs", "calvinkirs", models.ContributorRoleCommitter},
+		{"someone", "Same Name", "", ""},
+		{"x", "Calvin", "", ""},
+		{"someone", "Unknown Person", "", ""},
+	}
+	for _, tc := range cases {
+		uid := dir.matchUID(tc.login, tc.display)
+		role := dir.roleForUID(uid)
+		if uid != tc.wantUID || role != tc.wantRole {
+			t.Errorf("matchUID(%q, %q) = (%q, %q), want (%q, %q)", tc.login, tc.display, uid, role, tc.wantUID, tc.wantRole)
+		}
+	}
+	if got := dir.roleForUID("not-a-member"); got != "" {
+		t.Errorf("non-roster role = %q", got)
+	}
+	if got := apacheUIDFromEmail("Jarvis@Apache.org"); got != "jarvis" {
+		t.Errorf("apacheUIDFromEmail = %q", got)
+	}
+	if got := apacheUIDFromEmail("someone@example.com"); got != "" {
+		t.Errorf("non-apache email uid = %q", got)
+	}
+	if !identityFresh(time.Now().Add(-time.Hour).UTC().Format(time.RFC3339), time.Now()) {
+		t.Error("recent identity should be fresh")
+	}
+	if identityFresh(time.Now().Add(-8*24*time.Hour).UTC().Format(time.RFC3339), time.Now()) {
+		t.Error("expired identity should not be fresh")
+	}
+}
+
+func TestFetchCommitAuthorEmailsCollectsSuccessesOnly(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("author") {
+		case "alice":
+			_ = json.NewEncoder(w).Encode([]map[string]any{
+				{"commit": map[string]any{"author": map[string]any{"email": "alice@apache.org"}}},
+			})
+		case "bob":
+			_ = json.NewEncoder(w).Encode([]map[string]any{})
+		default:
+			http.Error(w, `{"message":"rate limit"}`, http.StatusForbidden)
+		}
+	}))
+	defer srv.Close()
+
+	client := NewClient("test-token")
+	client.apiBase = srv.URL
+	client.http = srv.Client()
+
+	got := client.FetchCommitAuthorEmails(context.Background(), "apache/seatunnel", []string{"alice", "bob", "carol"})
+	if res := got["alice"]; !res.OK || res.Email != "alice@apache.org" {
+		t.Fatalf("alice = %+v", res)
+	}
+	if res := got["bob"]; !res.OK || res.Email != "" {
+		t.Fatalf("bob = %+v", res)
+	}
+	if _, ok := got["carol"]; ok {
+		t.Fatalf("failed lookup should be omitted: %+v", got)
 	}
 }

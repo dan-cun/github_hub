@@ -66,6 +66,11 @@ type ProjectItem struct {
 	UpdatedAt     string `json:"updatedAt"`
 }
 
+const (
+	ContributorRoleAdmin     = "admin"
+	ContributorRoleCommitter = "committer"
+)
+
 // Contributor is one ranked contributor entry (per repo or aggregated).
 type Contributor struct {
 	Key            string            `json:"key"`
@@ -76,6 +81,7 @@ type Contributor struct {
 	ProfileURL     string            `json:"profileUrl"`
 	Contributions  int               `json:"contributions"`
 	IsAnonymous    bool              `json:"isAnonymous"`
+	Role           string            `json:"role,omitempty"`
 	RepoFullName   string            `json:"repoFullName,omitempty"`
 	RepoBreakdowns []ContributorRepo `json:"repoBreakdowns,omitempty"`
 }
@@ -86,15 +92,26 @@ type ContributorRepo struct {
 	Contributions int    `json:"contributions"`
 }
 
-// ContributorRanking is the payload for the contributor ranking view.
-type ContributorRanking struct {
-	Scope              string        `json:"scope"`
+// ContributorRepoRanking is one repository's independent contributor ranking.
+type ContributorRepoRanking struct {
+	RepoFullName       string        `json:"repoFullName"`
 	TotalContributors  int           `json:"totalContributors"`
 	TotalContributions int           `json:"totalContributions"`
 	SyncedAt           string        `json:"syncedAt"`
-	Viewer             string        `json:"viewer"`
 	ViewerRank         int           `json:"viewerRank"`
 	Items              []Contributor `json:"items"`
+}
+
+// ContributorRanking is the payload for the contributor ranking view.
+type ContributorRanking struct {
+	Scope              string                   `json:"scope"`
+	TotalContributors  int                      `json:"totalContributors"`
+	TotalContributions int                      `json:"totalContributions"`
+	SyncedAt           string                   `json:"syncedAt"`
+	Viewer             string                   `json:"viewer"`
+	ViewerRank         int                      `json:"viewerRank"`
+	Items              []Contributor            `json:"items"`
+	Groups             []ContributorRepoRanking `json:"groups,omitempty"`
 }
 
 // SyncState is the incremental sync cursor for a scope.

@@ -97,7 +97,7 @@ func (a *App) runSync() {
 	}()
 	tok, err := auth.Token()
 	if err != nil {
-		a.emit("sync:progress", models.SyncProgress{Phase: "error", Message: "取得 gh token 失敗", Done: true, Error: err.Error()})
+		a.emit("sync:progress", models.SyncProgress{Phase: "error", Message: "获取 gh token 失败", Done: true, Error: err.Error()})
 		a.emit("sync:done", map[string]any{"error": err.Error()})
 		return
 	}
@@ -111,7 +111,7 @@ func (a *App) runSync() {
 	}
 	summary, err := syncer.Sync(ctx)
 	if err != nil {
-		a.emit("sync:progress", models.SyncProgress{Phase: "error", Message: "同步失敗", Done: true, Error: err.Error()})
+		a.emit("sync:progress", models.SyncProgress{Phase: "error", Message: "同步失败", Done: true, Error: err.Error()})
 		a.emit("sync:done", map[string]any{"error": err.Error(), "summary": summary})
 		return
 	}
@@ -177,7 +177,7 @@ func (a *App) AddRepo(fullName string) (models.Repo, error) {
 	full = strings.TrimSuffix(full, "/")
 	owner, name, ok := config.SplitRepo(full)
 	if !ok {
-		return models.Repo{}, fmt.Errorf("倉庫格式應為 owner/name，例如 apache/seatunnel")
+		return models.Repo{}, fmt.Errorf("仓库格式应为 owner/name，例如 apache/seatunnel")
 	}
 	repo, err := a.store.AddRepo(owner + "/" + name)
 	if err != nil {
@@ -210,7 +210,7 @@ func (a *App) SyncNow() error {
 	a.mu.Lock()
 	if a.syncing {
 		a.mu.Unlock()
-		return fmt.Errorf("同步正在進行中")
+		return fmt.Errorf("同步正在进行中")
 	}
 	a.syncing = true
 	a.mu.Unlock()
@@ -340,22 +340,68 @@ func (a *App) GetProjectItems() []models.ProjectItem {
 	return items
 }
 
-// GetContributorRanking returns complete contributor rankings for a repo, or an
-// aggregated ranking across all enabled repos when repo is empty.
+// GetContributorRanking returns a repository's complete contributor ranking, or
+// one independent ranking per enabled repository when repo is empty.
 func (a *App) GetContributorRanking(repo string) models.ContributorRanking {
 	repo = strings.TrimSpace(repo)
-	ranking := models.ContributorRanking{Scope: repo, Items: []models.Contributor{}}
-	records, err := a.store.ListContributorRecords(repo)
+	viewer := a.currentViewerLogin()
+	if repo != "" {
+		records, err := a.store.ListContributorRecords(repo)
+		if err != nil {
+			return models.ContributorRanking{Scope: repo, Items: []models.Contributor{}, Viewer: viewer}
+		}
+		ranking := buildRepoContributorRanking(repo, records, viewer)
+		ranking.SyncedAt = a.store.ContributorsSyncedAt(repo)
+		return ranking
+	}
+
+	ranking := models.ContributorRanking{
+		Scope:  "",
+		Viewer: viewer,
+		Items:  []models.Contributor{},
+		Groups: []models.ContributorRepoRanking{},
+	}
+	repos, err := a.store.ListRepos()
 	if err != nil {
 		return ranking
 	}
+	for _, repoInfo := range repos {
+		if !repoInfo.Enabled {
+			continue
+		}
+		records, err := a.store.ListContributorRecords(repoInfo.FullName)
+		if err != nil || len(records) == 0 {
+			continue
+		}
+		group := buildRepoContributorRanking(repoInfo.FullName, records, viewer)
+		group.SyncedAt = a.store.ContributorsSyncedAt(repoInfo.FullName)
+		ranking.Groups = append(ranking.Groups, models.ContributorRepoRanking{
+			RepoFullName:       repoInfo.FullName,
+			TotalContributors:  group.TotalContributors,
+			TotalContributions: group.TotalContributions,
+			SyncedAt:           group.SyncedAt,
+			ViewerRank:         group.ViewerRank,
+			Items:              group.Items,
+		})
+		ranking.TotalContributors += group.TotalContributors
+		ranking.TotalContributions += group.TotalContributions
+	}
+	ranking.SyncedAt = a.store.ContributorsSyncedAt("")
+	return ranking
+}
+
+func (a *App) currentViewerLogin() string {
 	a.mu.Lock()
 	viewer := a.viewerLogin
 	a.mu.Unlock()
 	if viewer == "" {
 		viewer = auth.LoadStatus().Account
 	}
+	return viewer
+}
 
+func buildRepoContributorRanking(repo string, records []store.ContributorRecord, viewer string) models.ContributorRanking {
+	ranking := models.ContributorRanking{Scope: repo, Items: []models.Contributor{}, Viewer: viewer}
 	byKey := map[string]*models.Contributor{}
 	order := []string{}
 	for _, rec := range records {
@@ -371,7 +417,8 @@ func (a *App) GetContributorRanking(repo string) models.ContributorRanking {
 		if !ok {
 			item = &models.Contributor{
 				Key: key, Login: rec.Login, Name: rec.Name, AvatarURL: rec.AvatarURL,
-				ProfileURL: rec.ProfileURL, IsAnonymous: rec.IsAnonymous,
+				ProfileURL: rec.ProfileURL, IsAnonymous: rec.IsAnonymous, Role: rec.Role,
+				RepoFullName: rec.RepoFullName,
 			}
 			byKey[key] = item
 			order = append(order, key)
@@ -388,27 +435,16 @@ func (a *App) GetContributorRanking(repo string) models.ContributorRanking {
 			if item.ProfileURL == "" {
 				item.ProfileURL = rec.ProfileURL
 			}
+			if item.Role == "" {
+				item.Role = rec.Role
+			}
 		}
 		item.Contributions += rec.Contributions
-		if repo == "" {
-			item.RepoBreakdowns = append(item.RepoBreakdowns, models.ContributorRepo{
-				RepoFullName: rec.RepoFullName, Contributions: rec.Contributions,
-			})
-		} else if item.RepoFullName == "" {
-			item.RepoFullName = rec.RepoFullName
-		}
 	}
 
 	items := make([]models.Contributor, 0, len(order))
 	for _, key := range order {
-		it := *byKey[key]
-		sort.Slice(it.RepoBreakdowns, func(i, j int) bool {
-			if it.RepoBreakdowns[i].Contributions != it.RepoBreakdowns[j].Contributions {
-				return it.RepoBreakdowns[i].Contributions > it.RepoBreakdowns[j].Contributions
-			}
-			return it.RepoBreakdowns[i].RepoFullName < it.RepoBreakdowns[j].RepoFullName
-		})
-		items = append(items, it)
+		items = append(items, *byKey[key])
 	}
 	gh.SortContributors(items)
 	gh.AssignRanks(items)
@@ -421,8 +457,6 @@ func (a *App) GetContributorRanking(repo string) models.ContributorRanking {
 			ranking.ViewerRank = items[i].Rank
 		}
 	}
-	ranking.Viewer = viewer
-	ranking.SyncedAt = a.store.ContributorsSyncedAt(repo)
 	return ranking
 }
 
@@ -430,10 +464,10 @@ func (a *App) GetContributorRanking(repo string) models.ContributorRanking {
 func (a *App) OpenURL(url string) error {
 	u := strings.TrimSpace(url)
 	if !strings.HasPrefix(u, "https://") && !strings.HasPrefix(u, "http://") {
-		return fmt.Errorf("不支援的連結: %s", u)
+		return fmt.Errorf("不支持的链接: %s", u)
 	}
 	if a.ctx == nil {
-		return fmt.Errorf("應用程式尚未就緒")
+		return fmt.Errorf("应用程序尚未就绪")
 	}
 	runtime.BrowserOpenURL(a.ctx, u)
 	return nil
@@ -442,7 +476,7 @@ func (a *App) OpenURL(url string) error {
 // CopyText copies text to the system clipboard.
 func (a *App) CopyText(text string) error {
 	if a.ctx == nil {
-		return fmt.Errorf("應用程式尚未就緒")
+		return fmt.Errorf("应用程序尚未就绪")
 	}
 	return runtime.ClipboardSetText(a.ctx, text)
 }

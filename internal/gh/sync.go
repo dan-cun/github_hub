@@ -45,7 +45,7 @@ func (s *Syncer) Sync(ctx context.Context) (models.SyncSummary, error) {
 	nowStr := start.UTC().Format(time.RFC3339)
 	summary := models.SyncSummary{Warnings: []string{}, SyncedAt: nowStr}
 
-	s.emit(models.SyncProgress{Phase: "init", Message: "讀取 GitHub 帳號資訊..."})
+	s.emit(models.SyncProgress{Phase: "init", Message: "读取 GitHub 账号信息..."})
 	var vr viewerResp
 	if err := s.client.Do(ctx, viewerQuery, nil, &vr); err != nil {
 		return summary, fmt.Errorf("query viewer: %w", err)
@@ -106,20 +106,20 @@ func (s *Syncer) Sync(ctx context.Context) (models.SyncSummary, error) {
 		summary.ProjectScopeMissing = true
 		var apiErr *APIError
 		if errors.As(err, &apiErr) && apiErr.IsScopeError() {
-			summary.Warnings = append(summary.Warnings, "缺少 read:project 權限，已跳過 Projects v2 同步。可執行 gh auth refresh -s read:project 後重試。")
+			summary.Warnings = append(summary.Warnings, "缺少 read:project 权限，已跳过 Projects v2 同步。可执行 gh auth refresh -s read:project 后重试。")
 		} else {
-			summary.Warnings = append(summary.Warnings, "Projects v2 無法使用: "+err.Error())
+			summary.Warnings = append(summary.Warnings, "Projects v2 无法使用: "+err.Error())
 		}
 	}
 
 	if len(enabledNames) == 0 {
-		summary.Warnings = append(summary.Warnings, "沒有啟用的追蹤倉庫，請在倉庫管理中啟用或新增倉庫。")
+		summary.Warnings = append(summary.Warnings, "没有启用的追踪仓库，请在仓库管理中启用或新增仓库。")
 		s.finish(&summary, start)
 		return summary, nil
 	}
 
 	// 1. Default-branch commits authored by viewer.
-	s.emit(models.SyncProgress{Phase: "commits", Message: "同步預設分支提交...", Current: 0, Total: len(enabled)})
+	s.emit(models.SyncProgress{Phase: "commits", Message: "同步默认分支提交...", Current: 0, Total: len(enabled)})
 	for i, repo := range enabled {
 		if ctx.Err() != nil {
 			return summary, ctx.Err()
@@ -128,7 +128,7 @@ func (s *Syncer) Sync(ctx context.Context) (models.SyncSummary, error) {
 		acts, branch, err := s.syncRepoCommits(ctx, repo, viewerID, sinceFor(scope), yearStartUTC)
 		if err != nil {
 			markError(scope, err)
-			summary.Warnings = append(summary.Warnings, fmt.Sprintf("%s 預設分支提交同步失敗: %v", repo.FullName, err))
+			summary.Warnings = append(summary.Warnings, fmt.Sprintf("%s 默认分支提交同步失败: %v", repo.FullName, err))
 			if isRateLimit(err) {
 				break
 			}
@@ -136,7 +136,7 @@ func (s *Syncer) Sync(ctx context.Context) (models.SyncSummary, error) {
 		}
 		if err := s.store.UpsertActivities(acts); err != nil {
 			markError(scope, err)
-			summary.Warnings = append(summary.Warnings, fmt.Sprintf("%s 提交入庫失敗: %v", repo.FullName, err))
+			summary.Warnings = append(summary.Warnings, fmt.Sprintf("%s 提交入库失败: %v", repo.FullName, err))
 			continue
 		}
 		_ = s.store.SetRepoMeta(repo.FullName, branch, nowStr)
@@ -163,10 +163,10 @@ func (s *Syncer) Sync(ctx context.Context) (models.SyncSummary, error) {
 	prActs, prItems, err := s.syncMyPRs(ctx, viewerLogin, enabledNames, sinceFor(prScope), cutoffFor(prScope), projectScopeOK, getAccum)
 	if err != nil {
 		markError(prScope, err)
-		summary.Warnings = append(summary.Warnings, "PR 同步失敗: "+err.Error())
+		summary.Warnings = append(summary.Warnings, "PR 同步失败: "+err.Error())
 	} else {
 		if err := s.store.UpsertActivities(prActs); err != nil {
-			summary.Warnings = append(summary.Warnings, "PR 活動入庫失敗: "+err.Error())
+			summary.Warnings = append(summary.Warnings, "PR 活动入库失败: "+err.Error())
 		} else {
 			summary.Commits += countCommits(prActs)
 			summary.PRs += len(prItems)
@@ -180,10 +180,10 @@ func (s *Syncer) Sync(ctx context.Context) (models.SyncSummary, error) {
 	issueActs, issueItems, err := s.syncMyIssues(ctx, enabledNames, sinceFor(issueScope), cutoffFor(issueScope), getAccum)
 	if err != nil {
 		markError(issueScope, err)
-		summary.Warnings = append(summary.Warnings, "Issue 同步失敗: "+err.Error())
+		summary.Warnings = append(summary.Warnings, "Issue 同步失败: "+err.Error())
 	} else {
 		if err := s.store.UpsertActivities(issueActs); err != nil {
-			summary.Warnings = append(summary.Warnings, "Issue 活動入庫失敗: "+err.Error())
+			summary.Warnings = append(summary.Warnings, "Issue 活动入库失败: "+err.Error())
 		} else {
 			summary.Issues += len(issueItems)
 			markSuccess(issueScope)
@@ -191,15 +191,15 @@ func (s *Syncer) Sync(ctx context.Context) (models.SyncSummary, error) {
 	}
 
 	// 4. Reviews authored by viewer.
-	s.emit(models.SyncProgress{Phase: "reviews", Message: "同步我的評審記錄..."})
+	s.emit(models.SyncProgress{Phase: "reviews", Message: "同步我的评审记录..."})
 	reviewScope := "reviews:mine"
 	reviewActs, err := s.syncMyReviews(ctx, viewerLogin, enabledNames, sinceFor(reviewScope), cutoffFor(reviewScope))
 	if err != nil {
 		markError(reviewScope, err)
-		summary.Warnings = append(summary.Warnings, "Review 同步失敗: "+err.Error())
+		summary.Warnings = append(summary.Warnings, "Review 同步失败: "+err.Error())
 	} else {
 		if err := s.store.UpsertActivities(reviewActs); err != nil {
-			summary.Warnings = append(summary.Warnings, "Review 活動入庫失敗: "+err.Error())
+			summary.Warnings = append(summary.Warnings, "Review 活动入库失败: "+err.Error())
 		} else {
 			summary.Reviews += len(reviewActs)
 			markSuccess(reviewScope)
@@ -208,7 +208,7 @@ func (s *Syncer) Sync(ctx context.Context) (models.SyncSummary, error) {
 
 	// 5. Section queries (config.yml prSections / issuesSections).
 	if err := s.store.ClearSectionTitles(enabledNames); err != nil {
-		summary.Warnings = append(summary.Warnings, "清理分區歸屬失敗: "+err.Error())
+		summary.Warnings = append(summary.Warnings, "清理分区归属失败: "+err.Error())
 	}
 	sectionLimit := 50
 	for i, sec := range s.cfg.PrSections {
@@ -218,7 +218,7 @@ func (s *Syncer) Sync(ctx context.Context) (models.SyncSummary, error) {
 		q := buildSearchQuery(sec.Filters, enabledNames, true)
 		var resp prSearchResp
 		if err := s.client.Do(ctx, fmt.Sprintf(sectionPRQueryTemplate, projectItemsFragmentIf(projectScopeOK)), map[string]any{"q": q, "first": sectionLimit}, &resp); err != nil {
-			summary.Warnings = append(summary.Warnings, fmt.Sprintf("PR 分區 %q 同步失敗: %v", sec.Title, err))
+			summary.Warnings = append(summary.Warnings, fmt.Sprintf("PR 分区 %q 同步失败: %v", sec.Title, err))
 			if isRateLimit(err) {
 				break
 			}
@@ -235,7 +235,7 @@ func (s *Syncer) Sync(ctx context.Context) (models.SyncSummary, error) {
 				_ = s.store.UpsertProjectItems(projectItemsFromPR(pr))
 			}
 		}
-		s.emit(models.SyncProgress{Phase: "sections", Message: fmt.Sprintf("已同步 PR 分區 %s", sec.Title),
+		s.emit(models.SyncProgress{Phase: "sections", Message: fmt.Sprintf("已同步 PR 分区 %s", sec.Title),
 			Current: i + 1, Total: len(s.cfg.PrSections) + len(s.cfg.IssuesSections)})
 	}
 	for i, sec := range s.cfg.IssuesSections {
@@ -245,7 +245,7 @@ func (s *Syncer) Sync(ctx context.Context) (models.SyncSummary, error) {
 		q := buildSearchQuery(sec.Filters, enabledNames, false)
 		var resp issueSearchResp
 		if err := s.client.Do(ctx, fmt.Sprintf(sectionIssueQueryTemplate, projectItemsFragmentIf(projectScopeOK)), map[string]any{"q": q, "first": sectionLimit}, &resp); err != nil {
-			summary.Warnings = append(summary.Warnings, fmt.Sprintf("Issue 分區 %q 同步失敗: %v", sec.Title, err))
+			summary.Warnings = append(summary.Warnings, fmt.Sprintf("Issue 分区 %q 同步失败: %v", sec.Title, err))
 			if isRateLimit(err) {
 				break
 			}
@@ -262,7 +262,7 @@ func (s *Syncer) Sync(ctx context.Context) (models.SyncSummary, error) {
 				_ = s.store.UpsertProjectItems(projectItemsFromIssue(iss))
 			}
 		}
-		s.emit(models.SyncProgress{Phase: "sections", Message: fmt.Sprintf("已同步 Issue 分區 %s", sec.Title),
+		s.emit(models.SyncProgress{Phase: "sections", Message: fmt.Sprintf("已同步 Issue 分区 %s", sec.Title),
 			Current: len(s.cfg.PrSections) + i + 1, Total: len(s.cfg.PrSections) + len(s.cfg.IssuesSections)})
 	}
 
@@ -277,12 +277,12 @@ func (s *Syncer) Sync(ctx context.Context) (models.SyncSummary, error) {
 		batch = append(batch, a.item)
 	}
 	if err := s.store.UpsertTrackedItems(batch); err != nil {
-		summary.Warnings = append(summary.Warnings, "任務快照入庫失敗: "+err.Error())
+		summary.Warnings = append(summary.Warnings, "任务快照入库失败: "+err.Error())
 	}
 
 	// 6. Projects v2 (viewer projects + items).
 	if projectScopeOK {
-		s.emit(models.SyncProgress{Phase: "projects", Message: "同步 Projects v2 任務進度..."})
+		s.emit(models.SyncProgress{Phase: "projects", Message: "同步 Projects v2 任务进度..."})
 		nProj, nItems, err := s.syncProjects(ctx)
 		if err != nil {
 			markError("projects", err)
@@ -290,7 +290,7 @@ func (s *Syncer) Sync(ctx context.Context) (models.SyncSummary, error) {
 			if errors.As(err, &apiErr) && apiErr.IsScopeError() {
 				summary.ProjectScopeMissing = true
 			}
-			summary.Warnings = append(summary.Warnings, "Projects v2 同步失敗: "+err.Error())
+			summary.Warnings = append(summary.Warnings, "Projects v2 同步失败: "+err.Error())
 		} else {
 			summary.Projects = nProj
 			summary.ProjectItems = nItems
@@ -299,7 +299,25 @@ func (s *Syncer) Sync(ctx context.Context) (models.SyncSummary, error) {
 	}
 
 	// 7. Full contributor rankings via REST API pagination.
-	s.emit(models.SyncProgress{Phase: "contributors", Message: "同步貢獻者排名...", Current: 0, Total: len(enabled)})
+	s.emit(models.SyncProgress{Phase: "contributors", Message: "同步贡献者排名...", Current: 0, Total: len(enabled)})
+	var asfData *asfDirectoryData
+	for _, repo := range enabled {
+		if !strings.EqualFold(repo.Owner, "apache") {
+			continue
+		}
+		data, err := s.client.fetchASFData(ctx, s.now())
+		if err != nil {
+			if data == nil {
+				summary.Warnings = append(summary.Warnings, "角色信息同步失败，本次跳过身份标注: "+err.Error())
+			} else {
+				asfData = data
+				summary.Warnings = append(summary.Warnings, "角色信息更新失败，已使用缓存: "+err.Error())
+			}
+		} else {
+			asfData = data
+		}
+		break
+	}
 	for i, repo := range enabled {
 		if ctx.Err() != nil {
 			return summary, ctx.Err()
@@ -308,32 +326,141 @@ func (s *Syncer) Sync(ctx context.Context) (models.SyncSummary, error) {
 		rows, err := s.client.FetchContributors(ctx, repo.FullName)
 		if err != nil {
 			markError(scope, err)
-			summary.Warnings = append(summary.Warnings, fmt.Sprintf("%s 貢獻者同步失敗: %v", repo.FullName, err))
+			summary.Warnings = append(summary.Warnings, fmt.Sprintf("%s 贡献者同步失败: %v", repo.FullName, err))
 			if isRateLimit(err) {
 				break
 			}
 			continue
 		}
-		records := make([]store.ContributorRecord, 0, len(rows))
-		for _, r := range rows {
-			records = append(records, store.ContributorRecord{
-				Key: r.Key, Login: r.Login, Name: r.Name, AvatarURL: r.AvatarURL,
-				ProfileURL: r.ProfileURL, Contributions: r.Contributions, IsAnonymous: r.IsAnonymous,
-			})
-		}
+		records := s.buildContributorRecords(ctx, repo, rows, asfData, nowStr)
 		if err := s.store.ReplaceContributors(repo.FullName, records, nowStr); err != nil {
 			markError(scope, err)
-			summary.Warnings = append(summary.Warnings, fmt.Sprintf("%s 貢獻者入庫失敗: %v", repo.FullName, err))
+			summary.Warnings = append(summary.Warnings, fmt.Sprintf("%s 贡献者入库失败: %v", repo.FullName, err))
 			continue
 		}
 		markSuccess(scope)
 		summary.Contributors += len(records)
-		s.emit(models.SyncProgress{Phase: "contributors", Message: fmt.Sprintf("已同步 %s 貢獻者 %d 人", repo.FullName, len(records)),
+		s.emit(models.SyncProgress{Phase: "contributors", Message: fmt.Sprintf("已同步 %s 贡献者 %d 人", repo.FullName, len(records)),
 			Current: i + 1, Total: len(enabled)})
 	}
 
 	s.finish(&summary, start)
 	return summary, nil
+}
+
+const (
+	identityCacheTTL       = 7 * 24 * time.Hour
+	maxEmailLookupsPerRepo = 50
+)
+
+func (s *Syncer) buildContributorRecords(ctx context.Context, repo models.Repo, rows []models.Contributor, asfData *asfDirectoryData, nowStr string) []store.ContributorRecord {
+	records := make([]store.ContributorRecord, 0, len(rows))
+	if len(rows) == 0 {
+		return records
+	}
+	var dir *roleDirectory
+	if strings.EqualFold(repo.Owner, "apache") {
+		dir = buildRoleDirectory(repo.Name, asfData)
+	}
+	if dir == nil {
+		for _, r := range rows {
+			records = append(records, contributorRecord(r))
+		}
+		return records
+	}
+
+	assigneeNames, _ := s.client.FetchAssignableUserNames(ctx, repo.FullName)
+	cachedIdentities, _ := s.store.ListContributorIdentities(repo.FullName)
+	now := s.now()
+	resolvedUIDs := make([]string, len(rows))
+	skipEmail := make([]bool, len(rows))
+	emailLogins := []string{}
+	emailLoginSet := map[string]bool{}
+	unmatchedCount := 0
+
+	for i, r := range rows {
+		if r.IsAnonymous || strings.TrimSpace(r.Login) == "" {
+			continue
+		}
+		login := strings.ToLower(strings.TrimSpace(r.Login))
+		if strings.HasSuffix(login, "[bot]") {
+			continue
+		}
+		display := assigneeNames[login]
+		if display == "" {
+			display = r.Name
+		}
+		if uid := dir.matchUID(login, display); uid != "" {
+			resolvedUIDs[i] = uid
+			continue
+		}
+		if cached, ok := cachedIdentities[login]; ok && identityFresh(cached.ResolvedAt, now) {
+			resolvedUIDs[i] = cached.ApacheUID
+			skipEmail[i] = true
+			continue
+		}
+		unmatchedCount++
+		_, isAssignee := assigneeNames[login]
+		if !isAssignee && unmatchedCount > maxEmailLookupsPerRepo {
+			continue
+		}
+		if !emailLoginSet[login] {
+			emailLoginSet[login] = true
+			emailLogins = append(emailLogins, login)
+		}
+	}
+
+	if len(emailLogins) > 0 {
+		emailResults := s.client.FetchCommitAuthorEmails(ctx, repo.FullName, emailLogins)
+		identityUpdates := make([]store.ContributorIdentity, 0, len(emailResults))
+		for i, r := range rows {
+			if resolvedUIDs[i] != "" || skipEmail[i] || r.IsAnonymous || strings.TrimSpace(r.Login) == "" {
+				continue
+			}
+			login := strings.ToLower(strings.TrimSpace(r.Login))
+			if !emailLoginSet[login] {
+				continue
+			}
+			res, ok := emailResults[login]
+			if !ok {
+				continue
+			}
+			uid := apacheUIDFromEmail(res.Email)
+			resolvedUIDs[i] = uid
+			identityUpdates = append(identityUpdates, store.ContributorIdentity{
+				Login: login, ApacheUID: uid, ResolvedAt: nowStr,
+			})
+		}
+		if err := s.store.UpsertContributorIdentities(repo.FullName, identityUpdates); err != nil {
+			// Identity cache failure only costs extra lookups next sync.
+		}
+	}
+
+	for i := range rows {
+		rows[i].Role = dir.roleForUID(resolvedUIDs[i])
+		records = append(records, contributorRecord(rows[i]))
+	}
+	return records
+}
+
+func contributorRecord(r models.Contributor) store.ContributorRecord {
+	return store.ContributorRecord{
+		Key: r.Key, Login: r.Login, Name: r.Name, AvatarURL: r.AvatarURL,
+		ProfileURL: r.ProfileURL, Contributions: r.Contributions, IsAnonymous: r.IsAnonymous,
+		Role: r.Role,
+	}
+}
+
+func identityFresh(resolvedAt string, now time.Time) bool {
+	if strings.TrimSpace(resolvedAt) == "" {
+		return false
+	}
+	t, err := time.Parse(time.RFC3339, resolvedAt)
+	if err != nil {
+		return false
+	}
+	age := now.Sub(t)
+	return age >= 0 && age < identityCacheTTL
 }
 
 func (s *Syncer) finish(summary *models.SyncSummary, start time.Time) {

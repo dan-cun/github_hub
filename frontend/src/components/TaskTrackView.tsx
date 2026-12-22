@@ -78,7 +78,7 @@ function ReviewIcon({decision}: {decision: string}) {
   if (!decision) return null;
   if (decision === 'APPROVED') {
     return (
-      <span title="Review 已通過" className="inline-flex items-center text-[#2E7D32]">
+      <span title="Review 已通过" className="inline-flex items-center text-[#2E7D32]">
         <CheckCircle2 className="h-3.5 w-3.5" />
       </span>
     );
@@ -104,21 +104,21 @@ function CiIcon({status}: {status: string}) {
   if (!status || status === 'NONE') return null;
   if (status === 'SUCCESS') {
     return (
-      <span title="CI 通過" className="inline-flex items-center text-[#2E7D32]">
+      <span title="CI 通过" className="inline-flex items-center text-[#2E7D32]">
         <CheckCircle2 className="h-3.5 w-3.5" />
       </span>
     );
   }
   if (status === 'FAILURE' || status === 'ERROR') {
     return (
-      <span title="CI 失敗" className="inline-flex items-center text-[#DC2626]">
+      <span title="CI 失败" className="inline-flex items-center text-[#DC2626]">
         <XCircle className="h-3.5 w-3.5" />
       </span>
     );
   }
   if (status === 'PENDING' || status === 'EXPECTED') {
     return (
-      <span title="CI 進行中" className="inline-flex items-center text-[#B45309]">
+      <span title="CI 进行中" className="inline-flex items-center text-[#B45309]">
         <Clock className="h-3.5 w-3.5" />
       </span>
     );
@@ -275,7 +275,7 @@ function Column({
         {items.map((it) => (
           <FallbackItem key={it.id} item={it} onOpen={onOpen} />
         ))}
-        {items.length === 0 && <div className="py-4 text-center text-[11px] text-gray-400">暫無</div>}
+        {items.length === 0 && <div className="py-4 text-center text-[11px] text-gray-400">暂无</div>}
       </div>
     </div>
   );
@@ -294,10 +294,10 @@ function ProjectBoard({
       const key = it.projectId || it.projectTitle;
       let proj = map.get(key);
       if (!proj) {
-        proj = {title: it.projectTitle || '未命名專案', columns: new Map()};
+        proj = {title: it.projectTitle || '未命名项目', columns: new Map()};
         map.set(key, proj);
       }
-      const status = it.statusName || '未分組';
+      const status = it.statusName || '未分组';
       const list = proj.columns.get(status) ?? [];
       list.push(it);
       proj.columns.set(status, list);
@@ -340,7 +340,7 @@ function ProjectBoard({
                         ) : (
                           <CircleDot className="h-3 w-3" />
                         )}
-                        <span className="truncate">{it.repoFullName || '未關聯倉庫'}</span>
+                        <span className="truncate">{it.repoFullName || '未关联仓库'}</span>
                         {it.contentNumber > 0 && (
                           <span className="font-mono">#{it.contentNumber}</span>
                         )}
@@ -410,14 +410,14 @@ export default function TaskTrackView({
   }, [issueItems, issueSection]);
 
   const subTabs: {key: SubTab; label: string}[] = [
-    {key: 'projects', label: 'Projects 進度'},
-    {key: 'pr', label: 'PR 追蹤'},
-    {key: 'issue', label: 'Issue 追蹤'}
+    {key: 'projects', label: 'Projects 进度'},
+    {key: 'pr', label: 'PR 追踪'},
+    {key: 'issue', label: 'Issue 追踪'}
   ];
 
   function renderProjects() {
     if (loading && projectItems.length === 0 && prItems.length === 0 && issueItems.length === 0) {
-      return <div className="py-10 text-center text-sm text-gray-400">正在載入任務資料…</div>;
+      return <div className="py-10 text-center text-sm text-gray-400">正在加载任务数据…</div>;
     }
     if (projectItems.length > 0) {
       return <ProjectBoard projectItems={projectItems} onOpen={onOpen} />;
@@ -441,8 +441,8 @@ export default function TaskTrackView({
           <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#B45309]" />
           <span>
             {projectScopeMissing
-              ? '缺少 read:project 權限，暫未取得 Projects v2 資料，已依 PR / Issue 狀態聚合。授權後點擊「立即同步」即可查看專案看板。'
-              : '暫未同步到 Projects v2 資料，已依 PR / Issue 狀態聚合顯示。'}
+              ? '缺少 read:project 权限，暂未获取 Projects v2 数据，已按 PR / Issue 状态聚合。授权后点击「立即同步」即可查看项目看板。'
+              : '暂未同步到 Projects v2 数据，已按 PR / Issue 状态聚合显示。'}
           </span>
         </div>
         {hasAny ? (
@@ -454,8 +454,8 @@ export default function TaskTrackView({
         ) : (
           <div className="flex flex-col items-center justify-center py-10 text-center">
             <Inbox className="h-6 w-6 text-gray-300" />
-            <div className="mt-2 text-sm text-gray-500">暫無任務資料</div>
-            <div className="mt-1 text-xs text-gray-400">點擊「立即同步」取得 PR / Issue 進展</div>
+            <div className="mt-2 text-sm text-gray-500">暂无任务数据</div>
+            <div className="mt-1 text-xs text-gray-400">点击「立即同步」获取 PR / Issue 进展</div>
           </div>
         )}
       </div>
@@ -470,7 +470,7 @@ export default function TaskTrackView({
     emptyText: string
   ) {
     if (loading && items.length === 0) {
-      return <div className="py-10 text-center text-sm text-gray-400">正在載入任務資料…</div>;
+      return <div className="py-10 text-center text-sm text-gray-400">正在加载任务数据…</div>;
     }
     return (
       <>
@@ -509,9 +509,9 @@ export default function TaskTrackView({
 
       {subTab === 'projects' && renderProjects()}
       {subTab === 'pr' &&
-        renderList(filteredPrs, prSections, prSection, setPrSection, '暫無匹配的 PR')}
+        renderList(filteredPrs, prSections, prSection, setPrSection, '暂无匹配的 PR')}
       {subTab === 'issue' &&
-        renderList(filteredIssues, issuesSections, issueSection, setIssueSection, '暫無匹配的 Issue')}
+        renderList(filteredIssues, issuesSections, issueSection, setIssueSection, '暂无匹配的 Issue')}
     </div>
   );
 }

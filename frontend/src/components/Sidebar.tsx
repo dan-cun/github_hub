@@ -54,12 +54,12 @@ export default function Sidebar({
           }`}
         >
           <Layers className="h-4 w-4 shrink-0" />
-          <span className="truncate">全部倉庫（總覽）</span>
+          <span className="truncate">全部仓库（总览）</span>
         </button>
       </div>
 
       <div className="mt-4 flex min-h-0 flex-1 flex-col">
-        <div className="px-4 pb-1.5 text-[11px] font-medium text-gray-400">追蹤倉庫</div>
+        <div className="px-4 pb-1.5 text-[11px] font-medium text-gray-400">追踪仓库</div>
         <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2.5 pb-3">
           {enabledRepos.map((repo) => {
             const active = selectedRepo.toLowerCase() === repo.fullName.toLowerCase();
@@ -92,11 +92,11 @@ export default function Sidebar({
             );
           })}
           {enabledRepos.length === 0 && (
-            <div className="px-3 py-2 text-xs text-gray-400">暫無啟用倉庫</div>
+            <div className="px-3 py-2 text-xs text-gray-400">暂无启用仓库</div>
           )}
         </div>
         <div className="px-4 pb-2 text-[11px] text-gray-400 tabular-nums">
-          {enabledRepos.length} 個倉庫 · {totalOpenPrs} PR · {totalOpenIssues} Issue
+          {enabledRepos.length} 个仓库 · {totalOpenPrs} PR · {totalOpenIssues} Issue
         </div>
       </div>
 
@@ -134,7 +134,7 @@ export default function Sidebar({
           className="flex w-full items-center justify-center gap-2 rounded-xl py-2 text-[13px] text-gray-600 transition-colors hover:bg-gray-50"
         >
           <Settings2 className="h-3.5 w-3.5" />
-          倉庫管理
+          仓库管理
         </button>
       </div>
     </aside>

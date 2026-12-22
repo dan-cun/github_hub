@@ -136,10 +136,18 @@ func (s *Store) migrate() error {
 			profile_url TEXT NOT NULL DEFAULT '',
 			contributions INTEGER NOT NULL DEFAULT 0,
 			is_anonymous INTEGER NOT NULL DEFAULT 0,
+			role TEXT NOT NULL DEFAULT '',
 			synced_at TEXT NOT NULL DEFAULT '',
 			PRIMARY KEY (repo_full_name, contributor_key)
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_repo_contributors_rank ON repo_contributors(repo_full_name, contributions DESC)`,
+		`CREATE TABLE IF NOT EXISTS contributor_identities (
+			repo_full_name TEXT NOT NULL,
+			login TEXT NOT NULL,
+			apache_uid TEXT NOT NULL DEFAULT '',
+			resolved_at TEXT NOT NULL DEFAULT '',
+			PRIMARY KEY (repo_full_name, login)
+		)`,
 		`CREATE TABLE IF NOT EXISTS sync_state (
 			scope_key TEXT PRIMARY KEY,
 			last_synced_at TEXT NOT NULL DEFAULT '',
@@ -153,7 +161,35 @@ func (s *Store) migrate() error {
 			return fmt.Errorf("migrate: %w", err)
 		}
 	}
+	if err := s.ensureColumn("repo_contributors", "role", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
 	return nil
+}
+
+func (s *Store) ensureColumn(table, column, definition string) error {
+	rows, err := s.db.Query(fmt.Sprintf(`PRAGMA table_info(%s)`, table))
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid int
+		var name, ctype string
+		var notNull, pk int
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &ctype, &notNull, &dflt, &pk); err != nil {
+			return err
+		}
+		if strings.EqualFold(name, column) {
+			return nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	_, err = s.db.Exec(fmt.Sprintf(`ALTER TABLE %s ADD COLUMN %s %s`, table, column, definition))
+	return err
 }
 
 // EnsureRepos inserts repos that do not exist yet, assigning color tags.
@@ -238,6 +274,9 @@ func (s *Store) RemoveRepo(fullName string) error {
 	}
 	defer tx.Rollback()
 	if _, err := tx.Exec(`DELETE FROM repo_contributors WHERE repo_full_name = ?`, fullName); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM contributor_identities WHERE repo_full_name = ?`, fullName); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(`DELETE FROM tracked_repos WHERE full_name = ?`, fullName); err != nil {
@@ -645,6 +684,14 @@ type ContributorRecord struct {
 	ProfileURL    string
 	Contributions int
 	IsAnonymous   bool
+	Role          string
+}
+
+// ContributorIdentity caches a login-to-ASF-uid resolution for one repository.
+type ContributorIdentity struct {
+	Login      string
+	ApacheUID  string
+	ResolvedAt string
 }
 
 // ReplaceContributors atomically replaces the complete contributor list of a repo.
@@ -658,8 +705,8 @@ func (s *Store) ReplaceContributors(repoFullName string, rows []ContributorRecor
 		return err
 	}
 	stmt, err := tx.Prepare(`INSERT INTO repo_contributors
-		(repo_full_name, contributor_key, login, name, avatar_url, profile_url, contributions, is_anonymous, synced_at)
-		VALUES (?,?,?,?,?,?,?,?,?)`)
+		(repo_full_name, contributor_key, login, name, avatar_url, profile_url, contributions, is_anonymous, role, synced_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?)`)
 	if err != nil {
 		return err
 	}
@@ -670,7 +717,7 @@ func (s *Store) ReplaceContributors(repoFullName string, rows []ContributorRecor
 			anon = 1
 		}
 		if _, err := stmt.Exec(repoFullName, r.Key, r.Login, r.Name, r.AvatarURL, r.ProfileURL,
-			r.Contributions, anon, syncedAt); err != nil {
+			r.Contributions, anon, r.Role, syncedAt); err != nil {
 			return err
 		}
 	}
@@ -681,7 +728,7 @@ func (s *Store) ReplaceContributors(repoFullName string, rows []ContributorRecor
 // across all enabled repositories; otherwise it returns that repository only.
 func (s *Store) ListContributorRecords(repo string) ([]ContributorRecord, error) {
 	rows, err := s.db.Query(`SELECT c.repo_full_name, c.contributor_key, c.login, c.name, c.avatar_url,
-		c.profile_url, c.contributions, c.is_anonymous
+		c.profile_url, c.contributions, c.is_anonymous, c.role
 		FROM repo_contributors c
 		JOIN tracked_repos r ON r.full_name = c.repo_full_name
 		WHERE (? = '' AND r.enabled = 1) OR (? <> '' AND c.repo_full_name = ?)
@@ -695,13 +742,59 @@ func (s *Store) ListContributorRecords(repo string) ([]ContributorRecord, error)
 		var r ContributorRecord
 		var anon int
 		if err := rows.Scan(&r.RepoFullName, &r.Key, &r.Login, &r.Name, &r.AvatarURL, &r.ProfileURL,
-			&r.Contributions, &anon); err != nil {
+			&r.Contributions, &anon, &r.Role); err != nil {
 			return nil, err
 		}
 		r.IsAnonymous = anon != 0
 		out = append(out, r)
 	}
 	return out, rows.Err()
+}
+
+// ListContributorIdentities returns cached login resolutions for a repository keyed by lowercased login.
+func (s *Store) ListContributorIdentities(repoFullName string) (map[string]ContributorIdentity, error) {
+	rows, err := s.db.Query(`SELECT login, apache_uid, resolved_at
+		FROM contributor_identities WHERE repo_full_name = ?`, repoFullName)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]ContributorIdentity{}
+	for rows.Next() {
+		var r ContributorIdentity
+		if err := rows.Scan(&r.Login, &r.ApacheUID, &r.ResolvedAt); err != nil {
+			return nil, err
+		}
+		r.Login = strings.ToLower(r.Login)
+		out[r.Login] = r
+	}
+	return out, rows.Err()
+}
+
+// UpsertContributorIdentities stores login resolutions for a repository.
+func (s *Store) UpsertContributorIdentities(repoFullName string, rows []ContributorIdentity) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	stmt, err := tx.Prepare(`INSERT INTO contributor_identities (repo_full_name, login, apache_uid, resolved_at)
+		VALUES (?,?,?,?)
+		ON CONFLICT(repo_full_name, login) DO UPDATE SET
+			apache_uid=excluded.apache_uid, resolved_at=excluded.resolved_at`)
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+	for _, r := range rows {
+		if _, err := stmt.Exec(repoFullName, strings.ToLower(r.Login), r.ApacheUID, r.ResolvedAt); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // ContributorsSyncedAt returns the newest contributor sync time for a repo (or enabled repos).
